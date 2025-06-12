@@ -1,0 +1,84 @@
+import pandas as pd
+import seaborn as sns  
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+from sklearn.ensemble import RandomForestClassifier  
+from sklearn.metrics import (
+    accuracy_score, 
+    precision_score,
+    f1_score,
+    classification_report,
+    confusion_matrix
+)
+
+# Load and check the data
+data = pd.read_csv('iris_synthetic_data.csv')  
+data.info() 
+
+# Encode labels - probably should move this to a separate function later
+label_encoder = LabelEncoder()  
+data['label'] = label_encoder.fit_transform(data['label'])
+
+# Split into features/target - keeping it simple for now
+features = data.drop('label', axis=1)  
+target = data['label']
+
+# Train/test split - using 70/30 split 
+X_train, X_test, y_train, y_test = train_test_split(
+    features, 
+    target, 
+    test_size=0.3, 
+    random_state=42
+)
+
+# Initialize and train model
+rf_model = RandomForestClassifier(
+    n_estimators=100,  
+    random_state=42
+)
+rf_model.fit(X_train, y_train)
+
+# Get predictions
+predictions = rf_model.predict(X_test)
+
+# Calculate metrics
+acc_score = accuracy_score(y_test, predictions)
+prec_score = precision_score(y_test, predictions, average='macro')  
+f1 = f1_score(y_test, predictions, average='macro')
+
+# Print results - making it look nice for the report
+print("\n=== Model Performance ===")
+print(f"Accuracy:  {acc_score:.2%}")  
+print(f"Precision: {prec_score:.2%}")
+print(f"F1 Score:  {f1:.2%}\n")
+
+# Detailed classification report
+# Keeping the original class names for clarity
+print("=== Detailed Classification Report ===")
+print(classification_report(y_test, predictions, 
+                          target_names=label_encoder.classes_))
+
+# Visualize confusion matrix
+plt.figure(figsize=(8, 6))  # making it a bit bigger
+conf_matrix = confusion_matrix(y_test, predictions)
+sns.heatmap(
+    conf_matrix, 
+    annot=True, 
+    fmt='d',
+    cmap='Blues',  # everyone uses this one
+    xticklabels=label_encoder.classes_,
+    yticklabels=label_encoder.classes_
+)
+plt.xlabel("Predicted Label")
+plt.ylabel("True Label")
+plt.title("Confusion Matrix - Random Forest Results")
+plt.tight_layout()
+plt.show()
+
+
+
+
+
+
+
