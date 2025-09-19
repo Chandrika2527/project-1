@@ -1,0 +1,42 @@
+import pandas as pd
+from sqlalchemy import create_engine
+import requests
+import json
+import re
+
+# --- Extract --- #
+# Example 1: CSV data
+reviews_csv = pd.read_csv('amazon_reviews.csv')
+
+# Example 2: JSON/API data
+api_url = 'https://api.example.com/amazon_reviews'
+response = requests.get(api_url)
+reviews_json = pd.json_normalize(response.json())
+
+# Combine datasets
+data = pd.concat([reviews_csv, reviews_json], ignore_index=True)
+
+# --- Transform --- #
+# Remove null reviews
+data.dropna(subset=['review_text'], inplace=True)
+
+# Clean text: remove special characters
+def clean_text(text):
+    text = re.sub(r'[^A-Za-z0-9\s]+', '', text)
+    text = text.lower().strip()
+    return text
+
+data['cleaned_review'] = data['review_text'].apply(clean_text)
+
+# Add review metadata
+data['review_length'] = data['cleaned_review'].apply(len)
+data['rating_category'] = data['rating'].apply(lambda x: 'Positive' if x >= 4 else 'Negative' if x <= 2 else 'Neutral')
+
+# --- Load --- #
+# Connect to PostgreSQL
+engine = create_engine('postgresql+psycopg2://username:password@localhost:5432/amazon_db')
+
+# Load cleaned data into database
+data.to_sql('reviews', engine, if_exists='replace', index=False)
+
+print("Amazon Reviews ETL Pipeline Completed Successfully!")
